@@ -8,16 +8,21 @@ import { excludePendingPaymentsExtension } from "./extensions/exclude-pending-pa
 import { PrismaClient, type Prisma } from "./generated/prisma/client";
 
 const connectionString = process.env.DATABASE_URL || "";
+// neverland-cal: Datenbankverbindung mit echter Zertifikatspruefung.
+// DATABASE_CA_CERT enthaelt das Wurzelzertifikat des Datenbankanbieters (PEM).
+const databaseCaCert = process.env.DATABASE_CA_CERT;
+const databaseSslOptions = databaseCaCert ? { ssl: { ca: databaseCaCert.replace(/\\n/g, "\n") } } : {};
 const pool =
   process.env.USE_POOL === "true" || process.env.USE_POOL === "1"
     ? new Pool({
         connectionString: connectionString,
         max: 5,
         idleTimeoutMillis: 300000,
+        ...databaseSslOptions,
       })
     : undefined;
 
-const adapter = pool ? new PrismaPg(pool) : new PrismaPg({ connectionString });
+const adapter = pool ? new PrismaPg(pool) : new PrismaPg({ connectionString, ...databaseSslOptions });
 const prismaOptions: Prisma.PrismaClientOptions = {
   adapter,
 };
@@ -52,7 +57,7 @@ export const customPrisma = (options?: Prisma.PrismaClientOptions) => {
 
   if (options?.datasources?.db?.url) {
     const customConnectionString = options.datasources.db.url;
-    const customAdapter = new PrismaPg({ connectionString: customConnectionString });
+    const customAdapter = new PrismaPg({ connectionString: customConnectionString, ...databaseSslOptions });
 
     const { datasources: _datasources, ...restOptions } = options;
     finalOptions = {

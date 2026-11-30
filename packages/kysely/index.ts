@@ -7,7 +7,12 @@ export type { DB, Booking };
 
 const connectionString = process.env.DATABASE_URL ?? "postgresql://postgres:@localhost:5450/calendso";
 
-const pool = new Pool({ connectionString });
+// neverland-cal: Datenbankverbindung mit echter Zertifikatspruefung.
+// DATABASE_CA_CERT enthaelt das Wurzelzertifikat des Datenbankanbieters (PEM).
+const databaseCaCert = process.env.DATABASE_CA_CERT;
+const databaseSslOptions = databaseCaCert ? { ssl: { ca: databaseCaCert.replace(/\\n/g, "\n") } } : {};
+
+const pool = new Pool({ connectionString, ...databaseSslOptions });
 
 // 3. Create the Dialect, passing the configured pool instance
 const dialect = new PostgresDialect({
